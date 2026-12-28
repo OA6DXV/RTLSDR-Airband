@@ -18,6 +18,8 @@
  * along with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 #include <rtl-sdr.h>  // rtlsdr_dev_t
+#include <mutex>
+#include <atomic>
 #define RTLSDR_BUFSIZE 320000
 #define RTLSDR_DEFAULT_LIBUSB_BUFFER_COUNT 10
 #define RTLSDR_DEFAULT_SAMPLE_RATE 2560000
@@ -29,4 +31,8 @@ typedef struct {
     int correction;     // PPM correction
     int gain;           // gain in tenths of dB
     int bufcnt;         // libusb buffer count
+    std::mutex lock;
+    int interval, max_attempts, timeout;
+    std::atomic<bool> retune_failed{false};
+    std::atomic<unsigned> callbacks{0};
 } rtlsdr_dev_data_t;

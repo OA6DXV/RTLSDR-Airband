@@ -20,6 +20,7 @@
 #ifndef _INPUT_COMMON_H
 #define _INPUT_COMMON_H 1
 #include <pthread.h>
+#include <atomic>
 #include <libconfig.h++>
 
 #if __GNUC__ >= 4
@@ -31,8 +32,8 @@
 typedef enum { SFMT_UNDEF = 0, SFMT_U8, SFMT_S8, SFMT_S16, SFMT_F32 } sample_format_t;
 #define SAMPLE_FORMAT_CNT 5
 
-typedef enum { INPUT_UNKNOWN = 0, INPUT_INITIALIZED, INPUT_RUNNING, INPUT_FAILED, INPUT_STOPPED, INPUT_DISABLED } input_state_t;
-#define INPUT_STATE_CNT 6
+typedef enum { INPUT_UNKNOWN = 0, INPUT_INITIALIZED, INPUT_RUNNING, INPUT_FAILED, INPUT_STOPPED, INPUT_DISABLED, INPUT_RETRYING } input_state_t;
+#define INPUT_STATE_CNT 7
 
 typedef struct input_t input_t;
 
@@ -41,7 +42,9 @@ struct input_t {
     void* dev_data;
     size_t buf_size, bufs, bufe;
     size_t overflow_count;
-    input_state_t state;
+    std::atomic<input_state_t> state{INPUT_UNKNOWN};
+    bool reconnect;
+    std::atomic<bool> stop_requested{false};
     sample_format_t sfmt;
     float fullscale;
     int bytes_per_sample;

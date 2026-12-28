@@ -118,17 +118,23 @@ void* controller_thread(void* params) {
         return 0;
     while (!do_exit) {
         SLEEP(200);
+        if (dev->input->reconnect && dev->input->state != INPUT_RUNNING)
+            continue;
         if (dev->channels[0].axcindicate == NO_SIGNAL) {
             if (consecutive_squelch_off < 10) {
                 consecutive_squelch_off++;
             } else {
                 i++;
                 i %= dev->channels[0].freq_count;
-                dev->channels[0].freq_idx = i;
                 new_centerfreq = dev->channels[0].freqlist[i].frequency + 20 * (double)(dev->input->sample_rate / fft_size);
                 if (input_set_centerfreq(dev->input, new_centerfreq) < 0) {
+                    if (dev->input->reconnect) {
+                        i = dev->channels[0].freq_idx;
+                        continue;
+                    }
                     break;
                 }
+                dev->channels[0].freq_idx = i;
             }
         } else {
             if (consecutive_squelch_off == 10) {
@@ -414,6 +420,7 @@ void* demodulate(void* params) {
     size_t available;
     int device_num = demod_params->device_start;
     std::vector<unsigned char> fft_input;
+    int inactive = 0;
     while (true) {
         if (do_exit) {
 #ifdef WITH_BCM_VC
@@ -439,9 +446,14 @@ void* demodulate(void* params) {
                 dev->input->state = INPUT_DISABLED;
                 devices_running--;
             }
+            if (++inactive >= demod_params->device_end - demod_params->device_start) {
+                inactive = 0;
+                SLEEP(10);
+            }
             device_num = next_device(demod_params, device_num);
             continue;
         }
+        inactive = 0;
 
         size_t bps = 2 * dev->input->bytes_per_sample * (size_t)round((double)dev->input->sample_rate / (double)WAVE_RATE);
         size_t consume_bytes = bps * fft_batch;
@@ -826,7 +838,7 @@ void usage() {
 static int count_devices_running() {
     int ret = 0;
     for (int i = 0; i < device_count; i++) {
-        if (devices[i].input->state == INPUT_RUNNING) {
+        if (devices[i].input->reconnect || devices[i].input->state == INPUT_RUNNING) {
             ret++;
         }
     }

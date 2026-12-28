@@ -171,7 +171,7 @@ MODULE_EXPORT input_t* file_input_new() {
     dev_data->input_file = NULL;
     dev_data->speedup_factor = 0.0;
 
-    input_t* input = (input_t*)XCALLOC(1, sizeof(input_t));
+    input_t* input = new input_t();
     input->dev_data = dev_data;
     input->state = INPUT_UNKNOWN;
     input->sfmt = SFMT_U8;

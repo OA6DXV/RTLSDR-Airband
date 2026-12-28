@@ -75,6 +75,7 @@ int input_start(input_t* const input) {
     assert(input != NULL);
     assert(input->dev_data != NULL);
     assert(input->state == INPUT_INITIALIZED);
+    input->stop_requested = false;
     int err = pthread_create(&input->rx_thread, NULL, input->run_rx_thread, (void*)input);
     if (err != 0) {
         errno = err;
@@ -99,15 +100,16 @@ int input_stop(input_t* const input) {
     assert(input->dev_data != NULL);
     int err = 0;
     errno = 0;
-    if (input->state == INPUT_RUNNING && input->stop != NULL) {
+    input->stop_requested = true;
+    if (!input->reconnect && input->state == INPUT_RUNNING && input->stop != NULL) {
         err = input->stop(input);
         if (err != 0) {
             input->state = INPUT_FAILED;
             return -1;
         }
     }
-    input->state = INPUT_STOPPED;
     err = pthread_join(input->rx_thread, NULL);
+    input->state = INPUT_STOPPED;
     if (err != 0) {
         errno = err;
         return -1;
@@ -122,6 +124,8 @@ int input_set_centerfreq(input_t* const input, int const centerfreq) {
         return -1;
     }
     int ret = input->set_centerfreq(input, centerfreq);
+    if (input->reconnect)
+        return ret;  // The receiver owns tuning and recovery under its device lock.
     if (ret != 0) {
         input->state = INPUT_FAILED;
         return -1;

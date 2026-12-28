@@ -348,7 +348,7 @@ MODULE_EXPORT input_t* soapysdr_input_new() {
                     .set_centerfreq = &soapysdr_set_centerfreq,
                     .stop = &soapysdr_stop
             }; */
-    input_t* input = (input_t*)XCALLOC(1, sizeof(input_t));
+    input_t* input = new input_t();
     input->dev_data = dev_data;
     // invalid values as defaults
     input->state = INPUT_UNKNOWN;

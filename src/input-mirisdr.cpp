@@ -223,7 +223,7 @@ MODULE_EXPORT input_t* mirisdr_input_new() {
                     .set_centerfreq = &mirisdr_set_centerfreq,
                     .stop = &mirisdr_stop
             }; */
-    input_t* input = (input_t*)XCALLOC(1, sizeof(input_t));
+    input_t* input = new input_t();
     input->dev_data = dev_data;
     input->state = INPUT_UNKNOWN;
     input->sfmt = SFMT_S8;
