@@ -943,6 +943,7 @@ void* output_thread(void* param) {
 #endif /* DEBUG */
         for (int i = output_param->device_start; i < output_param->device_end; i++) {
             device_t* dev = devices + i;
+            pthread_mutex_lock(&dev->wave_lock);
             if (dev->waveavail) {
                 if (dev->mode == R_SCAN) {
                     tag_queue_get(dev, &tag);
@@ -962,11 +963,12 @@ void* output_thread(void* param) {
                 }
                 dev->waveavail = 0;
             }
+            pthread_mutex_unlock(&dev->wave_lock);
             // make sure we don't carry new_freq value to the next receiver which might be working
             // in multichannel mode
             new_freq = -1;
         }
-        if (output_param->device_start == 0) {
+        if (output_param->device_start == 0 && output_param->device_end > 0) {
             write_stats_file(&last_stats_write);
         }
     }
@@ -976,20 +978,24 @@ void* output_thread(void* param) {
     // lost) or if do_exit was checked before the signal was consumed.
     for (int i = output_param->device_start; i < output_param->device_end; i++) {
         device_t* dev = devices + i;
-        if (!dev->waveavail)
+        pthread_mutex_lock(&dev->wave_lock);
+        if (!dev->waveavail) {
+            pthread_mutex_unlock(&dev->wave_lock);
             continue;
+        }
         for (int j = 0; j < dev->channel_count; j++) {
             channel_t* channel = devices[i].channels + j;
             process_outputs(channel, -1);
             memcpy(channel->waveout, channel->waveout + WAVE_BATCH, AGC_EXTRA * 4);
         }
         dev->waveavail = 0;
+        pthread_mutex_unlock(&dev->wave_lock);
     }
 
     // Final stats flush: do_exit=1 bypasses the configured throttle, so this
     // always writes regardless of run duration. Called after the post-loop
     // flush above so counters reflect all processed output.
-    if (output_param->device_start == 0) {
+    if (output_param->device_start == 0 && output_param->device_end > 0) {
         write_stats_file(&last_stats_write);
     }
 

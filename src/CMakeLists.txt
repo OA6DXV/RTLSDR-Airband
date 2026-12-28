@@ -432,6 +432,8 @@ if(BUILD_UNITTESTS)
 		ctcss.cpp
 		generate_signal.cpp
 		helper_functions.cpp
+		udp_stream.cpp
+		util.cpp
 	)
 	add_executable(
 		unittests
@@ -443,8 +445,11 @@ if(BUILD_UNITTESTS)
 		dl
 		${rtl_airband_extra_libs}
 	)
+
+	# config.h and the dependencies of the production sources used by tests
 	target_include_directories (unittests PUBLIC
 		${CMAKE_CURRENT_BINARY_DIR}
+		${rtl_airband_include_dirs}
 	)
 	include(GoogleTest)
 	gtest_discover_tests(unittests)
